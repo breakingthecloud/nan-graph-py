@@ -1,0 +1,39 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "nan-graph"
+version = "0.1.0"
+description = "In-memory Architecture Graph engine — blast radius, traversal, cost chain. Sync del core TypeScript @carloscortezcloud/nan-graph (fusión Ñan × BYaML / SOFE Architecture Graph)."
+license = { text = "Apache-2.0" }
+readme = "README.md"
+requires-python = ">=3.10"
+authors = [
+  { name = "Carlos Cortez", email = "carlos@finoptix.dev" },
+]
+keywords = ["graph", "architecture", "blast-radius", "traversal", "topology", "byaml", "sofe"]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Intended Audience :: Developers",
+  "License :: OSI Approved :: Apache Software License",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+]
+
+dependencies = [
+  "PyYAML>=6.0",
+]
+
+[project.urls]
+homepage = "https://github.com/breakingthecloud/nan-graph-py"
+repository = "https://github.com/breakingthecloud/nan-graph-py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/nangraph"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
