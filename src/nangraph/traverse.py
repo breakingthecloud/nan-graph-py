@@ -126,3 +126,104 @@ def fan_in(graph: NanGraph, node_id: str) -> int:
 def single_points_of_failure(graph: NanGraph, threshold: int = 3) -> list[str]:
     """Nodes with fan-in >= threshold. Mirrors SOFE single_points_of_failure()."""
     return [node_id for node_id in graph.nodes if fan_in(graph, node_id) >= threshold]
+
+
+def impact_score(
+    graph: NanGraph,
+    start: str,
+    rel_types: Iterable[str] | None = None,
+    max_depth: int | None = None,
+    rel_weight: dict[str, float] | None = None,
+    decay: float = 0.5,
+) -> dict[str, float]:
+    """Impact scoring — affected downstream nodes weighted by relType + distance.
+
+    Each edge walked contributes `rel_weight[relType] * decay ** depth`.
+    Returns {node: score}. Mirrors TS impactScore().
+    """
+    rel_weight = rel_weight or {}
+    scores: dict[str, float] = {}
+    from collections import deque
+
+    visited: set[str] = {start}
+    queue: deque[tuple[str, int]] = deque([(start, 0)])
+    while queue:
+        node_id, depth = queue.popleft()
+        if max_depth is not None and depth >= max_depth:
+            continue
+        for target_id, rel_type_str, _ in graph._adjacency.get(node_id, []):
+            if rel_types is not None and rel_type_str not in rel_types:
+                continue
+            if target_id in visited:
+                continue
+            visited.add(target_id)
+            weight = rel_weight.get(rel_type_str, 1.0)
+            scores[target_id] = round(weight * (decay**depth), 2)
+            queue.append((target_id, depth + 1))
+    return scores
+
+
+def critical_path(
+    graph: NanGraph,
+    start: str,
+    end: str,
+    rel_types: Iterable[str] | None = None,
+) -> list[str]:
+    """Shortest dependency chain from `start` to `end` (BFS outgoing).
+
+    Returns [start, ..., end], or [] if unreachable. Mirrors TS criticalPath().
+    """
+    if start == end:
+        return [start]
+    from collections import deque
+
+    prev: dict[str, str] = {}
+    visited: set[str] = {start}
+    queue: deque[str] = deque([start])
+    while queue:
+        current = queue.popleft()
+        if current == end:
+            break
+        for target_id, rel_type_str, _ in graph._adjacency.get(current, []):
+            if rel_types is not None and rel_type_str not in rel_types:
+                continue
+            if target_id in visited:
+                continue
+            visited.add(target_id)
+            prev[target_id] = current
+            queue.append(target_id)
+    if end not in visited:
+        return []
+    path: list[str] = []
+    cursor: str | None = end
+    while cursor is not None:
+        path.insert(0, cursor)
+        cursor = prev.get(cursor)
+    return path
+
+
+def export_cost_graph(
+    graph: NanGraph,
+    title: str | None = None,
+) -> dict:
+    """Cost-annotated graph export: JSON nodes/edges with monthly_cost + Mermaid flowchart.
+
+    Mirrors TS exportCostGraph(). Returns {"json": {...}, "mermaid": str}.
+    """
+    nodes = [
+        {"id": n.id, "label": n.label, "type": n.type, "attrs": n.attrs, "monthly_cost": n.attrs.get("monthly_cost", 0) or 0}
+        for n in graph.nodes.values()
+    ]
+    edges = [{"from": e.from_, "to": e.to, "relType": e.rel_type, "label": e.label} for e in graph.edges]
+    json_payload = {"nodes": nodes, "edges": edges}
+
+    lines: list[str] = []
+    if title:
+        lines.append(f"---\ntitle: {title}\n---")
+    lines.append("flowchart LR")
+    for n in nodes:
+        label = n["label"] or n["id"]
+        lines.append(f'  {n["id"]}["{label} (${n["monthly_cost"]})"]')
+    for e in edges:
+        lines.append(f'  {e["from"]} -->|{e["relType"]}| {e["to"]}')
+    return {"json": json_payload, "mermaid": "\n".join(lines)}
